@@ -85,7 +85,7 @@ class PotentialMethod {
 
   // To be overridden in subclasses
   getBody() {
-    if (this.superClass) {
+    if (this.superClass && !this.static) {
       return this.transformSuperCalls(this.getBodyBlock());
     }
     else {
@@ -115,9 +115,13 @@ class PotentialMethod {
   transformSuperCalls(body) {
     return traverser.replace(body, {
       enter: (node) => {
+        if (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression') {
+          return traverser.VisitorOption.Skip;
+        }
+
         const m = this.matchSuperCall(node);
         if (m) {
-          node.expression.callee = {
+          node.callee = {
             type: 'MemberExpression',
             computed: false,
             object: {
@@ -126,7 +130,7 @@ class PotentialMethod {
             property: m.method
           };
 
-          node.expression.arguments = node.expression.arguments.slice(1);
+          node.arguments = node.arguments.slice(1);
         }
       }
     });
@@ -134,39 +138,36 @@ class PotentialMethod {
 
   matchSuperCall(node) {
     return matches({
-      type: 'ExpressionStatement',
-      expression: {
-        type: 'CallExpression',
-        callee: {
+      type: 'CallExpression',
+      callee: {
+        type: 'MemberExpression',
+        computed: false,
+        object: {
           type: 'MemberExpression',
           computed: false,
           object: {
             type: 'MemberExpression',
             computed: false,
-            object: {
-              type: 'MemberExpression',
-              computed: false,
-              object: (obj) => isEqualAst(obj, this.superClass),
-              property: {
-                type: 'Identifier',
-                name: 'prototype'
-              }
-            },
-            property: extract('method', {
+            object: (obj) => isEqualAst(obj, this.superClass),
+            property: {
               type: 'Identifier',
-            })
+              name: 'prototype'
+            }
           },
-          property: {
+          property: extract('method', {
             type: 'Identifier',
-            name: 'call'
-          }
+          })
         },
-        arguments: [
-          {
-            type: 'ThisExpression'
-          }
-        ]
-      }
+        property: {
+          type: 'Identifier',
+          name: 'call'
+        }
+      },
+      arguments: [
+        {
+          type: 'ThisExpression'
+        }
+      ]
     }, node);
   }
 }

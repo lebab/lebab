@@ -256,6 +256,59 @@ describe('Class Inheritance', () => {
       );
     });
 
+    it('converts superclass method calls used as expressions', () => {
+      expectTransform(
+        'var util = require("util");\n' +
+        'function MyClass() {\n' +
+        '  ParentClass.call(this);\n' +
+        '}\n' +
+        'MyClass.prototype.foo = function(a) {\n' +
+        '  var result = ParentClass.prototype.foo.call(this, a);\n' +
+        '  return ParentClass.prototype.bar.call(this, result);\n' +
+        '};\n' +
+        'util.inherits(MyClass, ParentClass);'
+      ).toReturn(
+        'var util = require("util");\n\n' +
+        'class MyClass extends ParentClass {\n' +
+        '  constructor() {\n' +
+        '    super();\n' +
+        '  }\n\n' +
+        '  foo(a) {\n' +
+        '    var result = super.foo(a);\n' +
+        '    return super.bar(result);\n' +
+        '  }\n' +
+        '}'
+      );
+    });
+
+    it('uses super only when the call has the instance method receiver', () => {
+      expectTransform(
+        'function MyClass() {}\n' +
+        'MyClass.prototype = new ParentClass();\n' +
+        'MyClass.prototype.foo = function() {\n' +
+        '  return useCallbacks(\n' +
+        '    function() { return ParentClass.prototype.foo.call(this); },\n' +
+        '    () => ParentClass.prototype.foo.call(this)\n' +
+        '  );\n' +
+        '};\n' +
+        'MyClass.foo = function() {\n' +
+        '  return ParentClass.prototype.foo.call(this);\n' +
+        '};'
+      ).toReturn(
+        'class MyClass extends ParentClass {\n' +
+        '  foo() {\n' +
+        '    return useCallbacks(\n' +
+        '      function() { return ParentClass.prototype.foo.call(this); },\n' +
+        '      () => super.foo()\n' +
+        '    );\n' +
+        '  }\n\n' +
+        '  static foo() {\n' +
+        '    return ParentClass.prototype.foo.call(this);\n' +
+        '  }\n' +
+        '}'
+      );
+    });
+
     it('does not convert SomeOtherClass.prototype.foo.call(this, args...) to super.foo()', () => {
       expectTransform(
         'function MyClass(name) {\n' +
