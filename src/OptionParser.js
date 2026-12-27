@@ -39,8 +39,7 @@ export default class OptionParser {
     this.program.description(`${pkg.description}\n${transformsDocs}`);
     this.program.version(pkg.version);
     this.program.option('-o, --out-file <file>', 'write output to a file');
-    this.program.option('--replace <dir>', `in-place transform all *.js files in a directory
-                             <dir> can also be a single file or a glob pattern`);
+    this.program.option('--replace <paths...>', 'transform files, directories or glob patterns in place');
     this.program.option('-t, --transform <a,b,c>', 'one or more transformations to perform', v => v.split(','));
   }
 
@@ -66,7 +65,7 @@ export default class OptionParser {
 
   getInputFile() {
     if (this.program.args.length > 1) {
-      throw `Only one input file allowed, but ${this.program.args.length} given instead.`;
+      throw 'Use --replace to transform multiple input files in place.';
     }
     if (this.program.args[0] && !fs.existsSync(this.program.args[0])) {
       throw `File ${this.program.args[0]} does not exist.`;
@@ -85,10 +84,12 @@ export default class OptionParser {
       throw 'The --replace and plain input file options cannot be used together.\n' +
         'Did you forget to quote the --replace parameter?';
     }
-    if (fs.existsSync(this.opts().replace) && fs.statSync(this.opts().replace).isDirectory()) {
-      return path.join(this.opts().replace, '**/*.js');
-    }
-    return this.opts().replace;
+    return this.opts().replace.map(pattern => {
+      if (fs.existsSync(pattern) && fs.statSync(pattern).isDirectory()) {
+        return path.join(pattern, '**/*.js').split(path.sep).join('/');
+      }
+      return pattern;
+    });
   }
 
   getTransforms() {
