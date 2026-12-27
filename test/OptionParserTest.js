@@ -56,7 +56,7 @@ describe('Command Line Interface', () => {
   it('when more than one <filename> given raises error', () => {
     expect(() => {
       parse(['-t', 'class', 'lib/io.js', 'lib/transformer.js']);
-    }).to.throw('Only one input file allowed, but 2 given instead.');
+    }).to.throw('Use --replace to transform multiple input files in place.');
   });
 
   it('when --out-file <filename> given writes <filename> and reads STDIN', () => {
@@ -70,12 +70,18 @@ describe('Command Line Interface', () => {
     const options = parse(['-t', 'class', '--replace', '*.js']);
     expect(options.inFile).to.equal(undefined);
     expect(options.outFile).to.equal(undefined);
-    expect(options.replace).to.equal('*.js');
+    expect(options.replace).to.deep.equal(['*.js']);
+  });
+
+  it('accepts multiple files, directories and globs after --replace', () => {
+    const options = parse(['-t', 'class', '--replace', 'index.js', 'src/', 'test/*.js']);
+    expect(options.inFile).to.equal(undefined);
+    expect(options.replace).to.deep.equal(['index.js', 'src/**/*.js', 'test/*.js']);
   });
 
   it('when --replace used together with input file, raises error', () => {
     expect(() => {
-      parse(['-t', 'class', '--replace', 'lib/', 'lib/io.js']);
+      parse(['-t', 'class', 'index.js', '--replace', 'lib/']);
     }).to.throw('The --replace and plain input file options cannot be used together.');
   });
 
@@ -89,6 +95,6 @@ describe('Command Line Interface', () => {
     const options = parse(['-t', 'class', '--replace', 'lib/']);
     expect(options.inFile).to.equal(undefined);
     expect(options.outFile).to.equal(undefined);
-    expect(options.replace).to.be.oneOf(['lib/**/*.js', 'lib\\**\\*.js']);
+    expect(options.replace).to.deep.equal(['lib/**/*.js']);
   });
 });
